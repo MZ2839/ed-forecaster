@@ -1,0 +1,10 @@
+[Unit]
+Description=ED forecaster: back up daily at 00:10 UTC (11:10 am in Sydney summer)
+
+[Timer]
+OnCalendar=*-*-* 00:10:00 UTC
+# After a reboot, a missed backup runs at once.
+Persistent=true
+
+[Install]
+WantedBy=timers.target
