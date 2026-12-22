@@ -1,0 +1,67 @@
+"""The data check: gaps, a stopped collector, stale figures and missing hospitals."""
+import copy
+from datetime import datetime, timezone
+
+import psycopg
+
+import check
+import load
+
+UTC = timezone.utc
+
+
+def run_check(dsn, now):
+    with psycopg.connect(dsn) as conn:
+        return check.find_problems(conn, now)
+
+
+def test_empty_database_counts_as_stopped(db, raw_dir):
+    load.main(raw_dir, db)  # creates the tables, loads nothing
+    assert run_check(db, datetime(2026, 12, 22, 10, 0, tzinfo=UTC)) == (["no snapshots loaded yet"], True)
+
+
+def test_all_good_on_a_real_response(db, raw_dir, save, response):
+    save(response, "20261222T094800Z")
+    load.main(raw_dir, db)
+    assert run_check(db, datetime(2026, 12, 22, 9, 50, tzinfo=UTC)) == ([], False)
+
+
+def test_reports_a_gap_in_sydney_time(db, raw_dir, save, response):
+    for stamp in ["20261222T094800Z", "20261222T100300Z", "20261222T110300Z"]:
+        save(response, stamp)
+    load.main(raw_dir, db)
+    problems, stopped = run_check(db, datetime(2026, 12, 22, 11, 10, tzinfo=UTC))
+    assert stopped is False
+    gaps = [p for p in problems if p.startswith("gap")]
+    assert gaps == ["gap: no snapshot between Tue 22 Dec 21:03 AEDT and Tue 22 Dec 22:03 AEDT"]
+
+
+def test_reports_a_stopped_collector_after_an_hour(db, raw_dir, save, response):
+    save(response, "20261222T094800Z")
+    load.main(raw_dir, db)
+    problems, stopped = run_check(db, datetime(2026, 12, 22, 10, 49, tzinfo=UTC))
+    assert stopped is True
+    assert "collection has stopped: last snapshot Tue 22 Dec 20:48 AEDT" in problems
+
+
+def test_one_missed_download_is_not_an_alert(db, raw_dir, save, response):
+    save(response, "20261222T094800Z")
+    load.main(raw_dir, db)
+    assert run_check(db, datetime(2026, 12, 22, 10, 20, tzinfo=UTC)) == ([], False)
+
+
+def test_reports_missing_hospitals_and_stale_figures(db, raw_dir, save, response):
+    save(response, "20261222T094800Z")
+    later = copy.deepcopy(response)
+    dropped = later["reportingHospitalDetails"].pop(0)
+    stale, invalid = later["reportingHospitalDetails"][:2]
+    stale["totalDurationSinceLastUpdate"] = 130
+    invalid["waitCount"] = -1
+    save(later, "20261222T100300Z")
+    load.main(raw_dir, db)
+    problems, stopped = run_check(db, datetime(2026, 12, 22, 10, 5, tzinfo=UTC))
+    assert stopped is False
+    assert f"missing hospital: {dropped['hospitalName']} is not in the latest snapshot" in problems
+    assert "missing hospitals: latest snapshot has 58 of 60" in problems
+    assert f"stale: {stale['hospitalName']} last updated 130 minutes ago" in problems
+    assert f"invalid count: {invalid['hospitalName']} published -1" in problems
