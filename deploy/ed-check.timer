@@ -1,0 +1,9 @@
+[Unit]
+Description=ED forecaster: check 5 minutes after each collection
+
+[Timer]
+OnCalendar=*:05/15
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target

@@ -1,0 +1,14 @@
+[Unit]
+Description=ED forecaster: check that collection is still running
+After=postgresql.service
+# check.py exits with 1 when nothing has been loaded for an hour.
+OnFailure=ed-alert@%n.service
+
+[Service]
+Type=oneshot
+User=ed
+WorkingDirectory=/opt/ed-forecaster
+ExecStart=/opt/ed-forecaster/.venv/bin/python check.py
+# A check that hangs (say, waiting on the database) is stopped and counts as
+# failed, so it still sends the alert.
+TimeoutStartSec=5min
