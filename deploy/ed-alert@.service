@@ -1,0 +1,10 @@
+[Unit]
+Description=ED forecaster: email that %i failed
+
+[Service]
+Type=oneshot
+User=ed
+WorkingDirectory=/opt/ed-forecaster
+EnvironmentFile=/etc/ed-forecaster.env
+# %i is the name of the service that failed, e.g. ed-check.service
+ExecStart=/opt/ed-forecaster/.venv/bin/python alert.py %i
