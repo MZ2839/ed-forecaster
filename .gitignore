@@ -1,6 +1,6 @@
 # Collected data and local settings stay out of Git.
 data/
-.env
 .venv/
 __pycache__/
 .pytest_cache/
+*.env

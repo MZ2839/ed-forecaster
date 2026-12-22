@@ -92,9 +92,8 @@ Settings come from environment variables:
   database `ed_forecaster`.
 - `ED_URL`: the address to download. The default is Westmead's report.
 
-Nothing reads a `.env` file by itself. `.env` is in `.gitignore` so that a
-file holding a password, for example one the server's scheduler loads, can
-never be committed.
+Nothing reads a `.env` file by itself. `*.env` (which includes `.env`) is in
+`.gitignore`, so a file holding a password is not committed by accident.
 
 The tests use the database `ed_forecaster_test`, dropping and recreating its
 tables each run. They refuse to touch a database whose name does not end in
