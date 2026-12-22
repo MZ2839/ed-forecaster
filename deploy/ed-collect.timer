@@ -1,0 +1,11 @@
+[Unit]
+Description=ED forecaster: collect at :00, :15, :30 and :45
+
+[Timer]
+OnCalendar=*:00/15
+AccuracySec=1s
+# No Persistent=: a collection missed while the server was off is not made
+# up later, because a catch-up run could land seconds before a regular one.
+
+[Install]
+WantedBy=timers.target

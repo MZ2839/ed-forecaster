@@ -1,0 +1,15 @@
+[Unit]
+Description=ED forecaster: download one snapshot and load it
+Wants=network-online.target
+After=network-online.target postgresql.service
+
+[Service]
+Type=oneshot
+User=ed
+WorkingDirectory=/opt/ed-forecaster
+ExecStart=/opt/ed-forecaster/.venv/bin/python collect.py
+ExecStart=/opt/ed-forecaster/.venv/bin/python load.py
+# No Restart=: collect.py already retries when no answer arrives, and the
+# timer starts a fresh run every 15 minutes, so a restart would only add
+# requests to NSW Health.
+TimeoutStartSec=10min
