@@ -15,6 +15,7 @@ import json
 import logging
 import os
 import time
+import urllib.error
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -26,7 +27,7 @@ URL = os.environ.get(
 # Tip: add your email here so NSW Health can contact you about the traffic.
 USER_AGENT = "ed-forecaster-student-project/0.1"
 INTERVAL = 15 * 60  # seconds; match whatever your permission allows
-RETRY_WAITS = [10, 30]  # seconds before the 2nd and 3rd attempts
+RETRY_WAITS = [10, 30]  # seconds before the 2nd and 3rd attempts, only when no answer arrived
 
 BASE = Path(__file__).resolve().parent / "data"
 RAW = BASE / "raw"
@@ -46,26 +47,44 @@ def fetch():
 
 def collect():
     """Save one snapshot. Returns True if it worked."""
+    body = download()
+    if body is None:
+        return False
+    now = datetime.now(timezone.utc)
+    path = RAW / now.strftime("%Y-%m-%d") / now.strftime("%Y%m%dT%H%M%SZ.json")
+    temp = path.with_suffix(".tmp")
+    try:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        temp.write_bytes(body)
+        temp.replace(path)  # never leaves a half-written snapshot
+    except OSError as error:  # a full disk, say; downloading again would not help
+        logging.error("could not save the snapshot: %s", error)
+        return False
+    logging.info("saved %s (%d bytes)", path.name, len(body))
+    return True
+
+
+def download():
+    """Returns the body of one good response, or None."""
     for attempt in range(len(RETRY_WAITS) + 1):
         try:
             body, content_type = fetch()
-            now = datetime.now(timezone.utc)
-            folder = RAW / now.strftime("%Y-%m-%d")
-            folder.mkdir(parents=True, exist_ok=True)
-            path = folder / now.strftime("%Y%m%dT%H%M%SZ.json")
-            temp = path.with_suffix(".tmp")
-            temp.write_bytes(body)
-            temp.replace(path)  # never leaves a half-written snapshot
-            logging.info("saved %s (%d bytes, %s)", path.name, len(body), content_type)
-            return True
-        # OSError: network, timeout, HTTP error or disk. HTTPException: connection
-        # cut mid-response. ValueError: the body is not a hospital report.
-        except (OSError, http.client.HTTPException, ValueError) as error:
+            logging.info("downloaded %s", content_type)
+            return body
+        # The server answered, but with an error (429 "too many requests", 503...)
+        # or with something that is not a hospital report. Asking again seconds
+        # later would only add to its load, so wait for the next slot.
+        # HTTPError comes first because it is also an OSError.
+        except (urllib.error.HTTPError, ValueError) as error:
+            logging.warning("attempt %d failed, not retrying: %s", attempt + 1, error)
+            break
+        # No complete answer: network down, timeout, or connection cut mid-response.
+        except (OSError, http.client.HTTPException) as error:
             logging.warning("attempt %d failed: %s", attempt + 1, error)
             if attempt < len(RETRY_WAITS):
                 time.sleep(RETRY_WAITS[attempt])
     logging.error("gave up on this snapshot")
-    return False
+    return None
 
 
 def main():

@@ -23,10 +23,13 @@ directory with addresses and phone numbers. It has no patient numbers.
 ## How it works
 
 1. `collect.py` downloads one response and saves it untouched as
-   `data/raw/YYYY-MM-DD/YYYYMMDDTHHMMSSZ.json`, named by UTC time. A failed
-   download is tried twice more (after 10 and 30 seconds), and a response
-   that is not a hospital report is never saved. Exit status 1 means all
-   three tries failed.
+   `data/raw/YYYY-MM-DD/YYYYMMDDTHHMMSSZ.json`, named by UTC time. If no
+   answer arrives (network down, timeout, connection cut), it tries twice
+   more, after 10 and 30 seconds. If the server answers with an error (such
+   as 429 "too many requests") or with something that is not a hospital
+   report, it does not ask again until the next 15-minute slot. A response
+   that is not a hospital report is never saved. Exit status 1 means no
+   snapshot was saved.
 2. `load.py` loads every raw file it has not loaded before into PostgreSQL
    (tables in `schema.sql`). Running it again adds nothing. Exit status 1
    means a file could not be loaded; it is logged and tried again next run.
