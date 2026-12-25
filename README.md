@@ -10,31 +10,38 @@ that number 1, 2 and 4 hours ahead. This part only collects and checks the data.
 
 ```
 GET https://rted-web-external.citc.health.nsw.gov.au/api/GetHospitalDetails/209
+GET https://rted-web-external.citc.health.nsw.gov.au/api/GetHospitalDetails/120
 ```
 
-This is the request the public site (https://www.emergencywait.health.nsw.gov.au)
+The first is the request the public site (https://www.emergencywait.health.nsw.gov.au)
 makes for Westmead Hospital (ID 209). The JSON it returns gives `waitCount`,
 which the site labels "the number of patients assessed by a triage nurse and
 waiting for treatment", for 59 of the 60 hospitals on the site. The New Maitland
-Hospital (ID 120) is not in that list; getting it would take a second request
-every 15 minutes.
+Hospital (ID 120) is never in that list, so the second request asks for its
+own report, which has the same shape. Together they cover all 60, with two
+requests every 15 minutes.
 
 The site's "Download CSV" link (`GetHospitalsReport`) is only a hospital
 directory with addresses and phone numbers. It has no patient numbers.
 
 ## How it works
 
-1. `collect.py` downloads one response and saves it untouched as
+1. `collect.py` downloads Westmead's report and saves it untouched as
    `data/raw/YYYY-MM-DD/YYYYMMDDTHHMMSSZ.json`, named by UTC time. If no
    answer arrives (network down, timeout, connection cut), it tries twice
    more, after 10 and 30 seconds. If the server answers with an error (such
    as 429 "too many requests") or with something that is not a hospital
    report, it does not ask again until the next 15-minute slot. A response
-   that is not a hospital report is never saved. Exit status 1 means no
-   snapshot was saved.
+   that is not a hospital report is never saved. Once Westmead's report is
+   saved, it asks for New Maitland's the same way and saves it with the same
+   time and `-120` added (`YYYYMMDDTHHMMSSZ-120.json`). Exit status 1 means
+   Westmead's report was not saved; a failure on New Maitland's alone is
+   logged, and the check reports the hospital as missing.
 2. `load.py` loads every raw file it has not loaded before into PostgreSQL
-   (tables in `schema.sql`). Running it again adds nothing. Exit status 1
-   means a file could not be loaded; it is logged and tried again next run.
+   (tables in `schema.sql`). From New Maitland's file it takes only New
+   Maitland, into the same snapshot as Westmead's file. Running it again adds
+   nothing. Exit status 1 means a file could not be loaded; it is logged and
+   tried again next run.
 3. `check.py` reports gaps between snapshots, stale or invalid figures and
    missing hospitals, or "all good". It reads only the database, so run it
    after `load.py`. Exit status 1 means nothing has been loaded for an hour
@@ -58,9 +65,10 @@ from the first test. The loader ignores them.
 - **No duplicates.** There is one reading per download time and hospital, and
   the primary key enforces it. A file is loaded in one transaction, so a file
   that fails half way leaves nothing behind and is retried next run.
-- **When each figure was updated.** Only the requested hospital comes with an
-  exact time. The others say "updated N minutes ago" in whole minutes, so
-  they are dated from that exact time and are accurate to about a minute.
+- **When each figure was updated.** Only the requested hospital of each
+  report (Westmead and New Maitland) comes with an exact time. The others say
+  "updated N minutes ago" in whole minutes, so they are dated from Westmead's
+  exact time and are accurate to about a minute.
 - **Timing.** `collect.py --loop` asks at :00, :15, :30 and :45. The source's
   own update times are not regular: on 22 December it updated at 09:45:01,
   10:00:02 and 10:10:02 UTC. The first days of data will show whether a
@@ -101,7 +109,8 @@ The tests use the database `ed_forecaster_test`, dropping and recreating its
 tables each run. They refuse to touch a database whose name does not end in
 `_test`.
 `tests/fixtures/GetHospitalDetails-209.json` is a real response captured on
-22 December 2026 at 09:57 UTC.
+22 December 2026 at 09:57 UTC, and `tests/fixtures/GetHospitalDetails-120.json`
+one for New Maitland captured on 25 December 2026 at 01:26 UTC.
 
 ## Deploying to a Linux server
 
@@ -216,7 +225,7 @@ cd ~/ed-forecaster
 sudo cp deploy/*.service deploy/*.timer /etc/systemd/system/
 sudo install -D -m 644 deploy/postgresql-restart.conf /etc/systemd/system/postgresql@16-main.service.d/restart.conf
 sudo systemctl daemon-reload
-sudo systemctl start ed-collect.service       # one real request to NSW Health
+sudo systemctl start ed-collect.service       # two real requests to NSW Health
 sudo systemctl start ed-check.service
 sudo systemctl start ed-backup.service
 sudo systemctl start ed-alert@test.service    # sends a test email: check your inbox

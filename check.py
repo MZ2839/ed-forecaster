@@ -22,9 +22,6 @@ from load import DATABASE_URL, STALE_MINUTES
 SYDNEY = ZoneInfo("Australia/Sydney")
 MAX_GAP_MINUTES = 20  # snapshots are 15 minutes apart, plus time for retries
 STOPPED_MINUTES = 60  # four missed downloads in a row
-# The New Maitland Hospital (ID 120) is one of the 60 but is never in
-# Westmead's list (checked 22 Dec 2026), so one absent hospital is normal.
-KNOWN_ABSENT = 1
 
 
 def show(moment):
@@ -66,7 +63,7 @@ def find_problems(conn, now):
     expected, found = conn.execute(
         "SELECT hospitals_expected, hospitals_found FROM snapshot WHERE fetched_at = %s", (latest,)
     ).fetchone()
-    if expected is not None and found < expected - KNOWN_ABSENT:
+    if expected is not None and found < expected:
         problems.append(f"missing hospitals: latest snapshot has {found} of {expected}")
 
     absent = conn.execute(
