@@ -1,5 +1,7 @@
 # ED crowding forecaster: data collection
 
+[![tests](https://github.com/MZ2839/ed-forecaster/actions/workflows/tests.yml/badge.svg)](https://github.com/MZ2839/ed-forecaster/actions/workflows/tests.yml)
+
 Collects the number of triaged patients waiting in NSW public hospital
 emergency departments every 15 minutes. A later model will use it to forecast
 that number 1, 2 and 4 hours ahead. This part only collects and checks the data.
