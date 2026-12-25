@@ -51,8 +51,26 @@ def parse_source_time(text):
 
 
 def fetched_at_from_name(path):
-    """collect.py names each file by its UTC download time, e.g. 20261222T095733Z.json."""
-    return datetime.strptime(path.stem, "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+    """collect.py names each file by its UTC download time, e.g. 20261222T095733Z.json.
+
+    New Maitland's report from the same download time adds the hospital's ID:
+    20261222T095733Z-120.json.
+    """
+    return datetime.strptime(path.stem.split("-")[0], "%Y%m%dT%H%M%SZ").replace(tzinfo=timezone.utc)
+
+
+def is_extra_report(path):
+    """True for a second report saved with the same time, such as New Maitland's."""
+    return "-" in path.stem
+
+
+def load_order(path):
+    """By time, and within one time Westmead's report before New Maitland's.
+
+    Compared as text, so a badly named file cannot stop the sort; it fails in
+    load_file instead, where it is reported and the other files still load.
+    """
+    return path.parent.name, path.stem.split("-")[0], is_extra_report(path)
 
 
 def parse_snapshot(data, fetched_at):
@@ -93,11 +111,15 @@ def load_file(conn, path, file_name):
     """Load one raw file. All of it goes in, or none of it does."""
     fetched_at = fetched_at_from_name(path)
     expected, rows = parse_snapshot(json.loads(path.read_bytes()), fetched_at)
+    if is_extra_report(path):
+        # New Maitland's report also lists a few nearby hospitals, which
+        # Westmead's report already gives for this time. Keep only its own.
+        rows = rows[:1]
     with conn.transaction():
         conn.execute(
             "INSERT INTO snapshot (fetched_at, file_name, hospitals_expected, hospitals_found)"
-            " VALUES (%s, %s, %s, %s) ON CONFLICT DO NOTHING",
-            (fetched_at, file_name, expected, len({row["hospital_id"] for row in rows})),
+            " VALUES (%s, %s, %s, 0) ON CONFLICT DO NOTHING",
+            (fetched_at, file_name, expected),
         )
         for row in rows:
             conn.execute(
@@ -112,6 +134,15 @@ def load_file(conn, path, file_name):
                 " %(minutes_since_update)s, %(source_updated_at)s) ON CONFLICT DO NOTHING",
                 {**row, "fetched_at": fetched_at},
             )
+        conn.execute(
+            "INSERT INTO raw_file (file_name, fetched_at) VALUES (%s, %s) ON CONFLICT DO NOTHING",
+            (file_name, fetched_at),
+        )
+        conn.execute(
+            "UPDATE snapshot SET hospitals_found = (SELECT count(*) FROM reading WHERE fetched_at = %s)"
+            " WHERE fetched_at = %s",
+            (fetched_at, fetched_at),
+        )
 
 
 def main(raw_dir=RAW, dsn=DATABASE_URL):
@@ -119,8 +150,8 @@ def main(raw_dir=RAW, dsn=DATABASE_URL):
     failed = loaded = 0
     with psycopg.connect(dsn, autocommit=True) as conn:
         conn.execute(SCHEMA.read_text())
-        done = {name for (name,) in conn.execute("SELECT file_name FROM snapshot")}
-        for path in sorted(raw_dir.glob("*/*.json")):
+        done = {name for (name,) in conn.execute("SELECT file_name FROM raw_file")}
+        for path in sorted(raw_dir.glob("*/*.json"), key=load_order):
             name = path.relative_to(raw_dir).as_posix()
             if name in done:
                 continue

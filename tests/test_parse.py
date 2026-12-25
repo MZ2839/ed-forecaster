@@ -83,6 +83,10 @@ def test_fetch_time_comes_from_the_file_name():
     assert load.fetched_at_from_name(Path("20261222T095733Z.json")) == FETCHED
 
 
+def test_fetch_time_ignores_the_hospital_suffix():
+    assert load.fetched_at_from_name(Path("20261222T095733Z-120.json")) == FETCHED
+
+
 # Missing values: the same rule the public site uses to show "NA"
 
 UNUSABLE = {
