@@ -80,3 +80,30 @@ def test_reports_missing_hospitals_and_stale_figures(db, raw_dir, save, response
     assert "missing hospitals: latest snapshot has 59 of 60" in problems
     assert f"stale: {stale['hospitalName']} last updated 130 minutes ago" in problems
     assert f"invalid count: {invalid['hospitalName']} published -1" in problems
+
+
+BROKEN = b'{"hospitalDetails": ['  # a Westmead file cut off half way: it never loads
+
+
+def test_new_maitland_alone_does_not_count_as_collecting(db, raw_dir, save, response, maitland):
+    """If only New Maitland's report loads for an hour, the collection has still stopped."""
+    save(response, "20261222T094800Z")
+    save(maitland, "20261222T094800Z", hospital=120)
+    for stamp in ["20261222T100300Z", "20261222T101800Z", "20261222T103300Z", "20261222T104800Z"]:
+        save(BROKEN, stamp)
+        save(maitland, stamp, hospital=120)
+    load.main(raw_dir, db)
+    problems, stopped = run_check(db, datetime(2026, 12, 22, 10, 50, tzinfo=UTC))
+    assert stopped is True
+    assert "collection has stopped: last snapshot Tue 22 Dec 20:48 AEDT" in problems
+
+
+def test_a_slot_whose_westmead_report_failed_is_a_gap(db, raw_dir, save, response, maitland):
+    for stamp in ["20261222T094800Z", "20261222T101800Z"]:
+        save(response, stamp)
+        save(maitland, stamp, hospital=120)
+    save(BROKEN, "20261222T100300Z")
+    save(maitland, "20261222T100300Z", hospital=120)
+    load.main(raw_dir, db)
+    problems, stopped = run_check(db, datetime(2026, 12, 22, 10, 20, tzinfo=UTC))
+    assert "gap: no snapshot between Tue 22 Dec 20:48 AEDT and Tue 22 Dec 21:18 AEDT" in problems

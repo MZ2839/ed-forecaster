@@ -19,6 +19,7 @@ RAW = HERE / "data" / "raw"
 SCHEMA = HERE / "schema.sql"
 DATABASE_URL = os.environ.get("DATABASE_URL", "dbname=ed_forecaster")
 STALE_MINUTES = 120  # the public site shows "NA" for figures older than this
+EXTRA_SUFFIX = "-120"  # added by collect.py to New Maitland's file name
 
 
 def is_missing(wait_count, threshold, minutes_since_update):
@@ -60,8 +61,8 @@ def fetched_at_from_name(path):
 
 
 def is_extra_report(path):
-    """True for a second report saved with the same time, such as New Maitland's."""
-    return "-" in path.stem
+    """True for New Maitland's report, saved with the same time as Westmead's."""
+    return path.stem.endswith(EXTRA_SUFFIX)
 
 
 def load_order(path):

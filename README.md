@@ -44,8 +44,10 @@ directory with addresses and phone numbers. It has no patient numbers.
    tried again next run.
 3. `check.py` reports gaps between snapshots, stale or invalid figures and
    missing hospitals, or "all good". It reads only the database, so run it
-   after `load.py`. Exit status 1 means nothing has been loaded for an hour
-   (or the check could not run), which is what a server alert should watch.
+   after `load.py`. Exit status 1 means Westmead's report has not loaded for
+   an hour (or the check could not run), which is what a server alert should
+   watch. New Maitland's report on its own does not count, and a slot where
+   only it loaded is reported as a gap.
 
 The two `.csv` files in `data/raw/2026-12-22/` are the hospital directory
 from the first test. The loader ignores them.

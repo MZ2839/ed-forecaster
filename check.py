@@ -5,8 +5,9 @@
 Prints gaps between snapshots, stale or invalid figures and missing
 hospitals, or "all good". Reads the database only, so run load.py first.
 
-Exit status 1 means no snapshot has been loaded for an hour (or the check
-could not run at all, for example because the database is down). That is
+Exit status 1 means Westmead's report has not loaded for an hour (or the
+check could not run at all, for example because the database is down).
+New Maitland's report alone does not count: it holds one hospital of 60. That is
 what a server alert should watch. A single missed download, or a hospital
 whose own feed goes quiet, is printed but does not set it.
 Times are shown in Sydney time; the database keeps UTC.
@@ -17,11 +18,16 @@ from zoneinfo import ZoneInfo
 
 import psycopg
 
-from load import DATABASE_URL, STALE_MINUTES
+from load import DATABASE_URL, EXTRA_SUFFIX, STALE_MINUTES
 
 SYDNEY = ZoneInfo("Australia/Sydney")
 MAX_GAP_MINUTES = 20  # snapshots are 15 minutes apart, plus time for retries
 STOPPED_MINUTES = 60  # four missed downloads in a row
+# The download times whose Westmead report loaded. Only those count as a
+# working collection: a time can also hold New Maitland's report alone, when
+# Westmead's file failed to load.
+COLLECTED = "SELECT fetched_at FROM raw_file WHERE file_name NOT LIKE %s"
+EXTRA_REPORT = f"%{EXTRA_SUFFIX}.json"  # New Maitland's files, by the rule load.py uses
 
 
 def show(moment):
@@ -35,15 +41,17 @@ def find_problems(conn, now):
         return ["no snapshots loaded yet"], True
 
     problems = []
-    stopped = now - latest > timedelta(minutes=STOPPED_MINUTES)
+    collected = conn.execute(f"SELECT max(fetched_at) FROM ({COLLECTED}) AS c", (EXTRA_REPORT,)).fetchone()[0]
+    stopped = collected is None or now - collected > timedelta(minutes=STOPPED_MINUTES)
     if stopped:
-        problems.append(f"collection has stopped: last snapshot {show(latest)}")
+        last = show(collected) if collected else "never"
+        problems.append(f"collection has stopped: last snapshot {last}")
 
     gaps = conn.execute(
         "SELECT previous, fetched_at FROM ("
-        "  SELECT fetched_at, lag(fetched_at) OVER (ORDER BY fetched_at) AS previous FROM snapshot"
+        f"  SELECT fetched_at, lag(fetched_at) OVER (ORDER BY fetched_at) AS previous FROM ({COLLECTED}) AS c"
         ") AS s WHERE fetched_at - previous > %s ORDER BY fetched_at",
-        (timedelta(minutes=MAX_GAP_MINUTES),),
+        (EXTRA_REPORT, timedelta(minutes=MAX_GAP_MINUTES)),
     )
     for previous, after in gaps:
         problems.append(f"gap: no snapshot between {show(previous)} and {show(after)}")

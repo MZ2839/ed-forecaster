@@ -60,5 +60,8 @@ together cover all 60. That response is kept as
   the server is either unreachable or answering with errors, and the
   existing rule is not to ask the same server again seconds later. A slot
   with only New Maitland's file can then only come from a Westmead file that
-  failed to load, and the loader handles that case.
+  failed to load. The loader still loads New Maitland into it. The check
+  counts a slot as collected only once its Westmead report is loaded, so such
+  a slot is reported as a gap, and an hour of them raises the "stopped" alert
+  (found in the final review: counting any snapshot would have hidden both).
 - **The cost:** two requests to NSW Health every 15 minutes instead of one.
