@@ -1,7 +1,7 @@
 [Unit]
 Description=ED forecaster: check that collection is still running
 After=postgresql.service
-# check.py exits with 1 when nothing has been loaded for an hour.
+# check.py exits with 1 when Westmead's report has not loaded for an hour.
 OnFailure=ed-alert@%n.service
 
 [Service]

@@ -36,9 +36,63 @@ def test_database_refuses_duplicates_even_if_a_file_is_loaded_again(db, raw_dir,
     assert totals(db) == (1, 59, 59)
 
 
-def test_second_run_does_not_reread_loaded_files(db, raw_dir, save, response, monkeypatch):
-    """A speed-up, not a duplicate guard: after three weeks there are about 2,000 files."""
+def snapshots(dsn):
+    with psycopg.connect(dsn) as conn:
+        return conn.execute("SELECT file_name, hospitals_expected, hospitals_found FROM snapshot").fetchall()
+
+
+def test_new_maitland_joins_westmeads_snapshot(db, raw_dir, save, response, maitland):
     save(response)
+    save(maitland, hospital=120)
+    assert load.main(raw_dir, db) is True
+    assert totals(db) == (1, 60, 60)
+    assert snapshots(db) == [("2026-12-22/20261222T095733Z.json", 60, 60)]  # Westmead's file loads first
+    assert count(db, "raw_file") == 2
+    with psycopg.connect(db) as conn:
+        updated = conn.execute("SELECT source_updated_at FROM reading WHERE hospital_id = 120").fetchone()[0]
+    assert updated == datetime(2026, 12, 25, 1, 15, tzinfo=UTC)  # New Maitland's own lastUpdatedDate
+
+
+def test_new_maitlands_file_adds_only_new_maitland(db, raw_dir, save, maitland):
+    """Its other hospitals are also in Westmead's report, which is where they come from."""
+    save(maitland, hospital=120)
+    assert load.main(raw_dir, db) is True
+    assert totals(db) == (1, 1, 1)
+
+
+def test_westmeads_file_loads_after_a_fix_and_the_count_follows(db, raw_dir, save, response, maitland):
+    save(b'{"hospitalDetails": [')  # Westmead's file, cut off half way
+    save(maitland, hospital=120)
+    assert load.main(raw_dir, db) is False
+    assert totals(db) == (1, 1, 1)
+    save(response)  # the same file, now complete
+    assert load.main(raw_dir, db) is True
+    assert totals(db) == (1, 60, 60)
+    assert snapshots(db)[0][2] == 60
+
+
+def test_a_file_with_an_unexpected_name_is_reported_and_the_others_still_load(db, raw_dir, save, response):
+    path = save(response)
+    (path.parent / "notes.json").write_text("{}")
+    assert load.main(raw_dir, db) is False
+    assert totals(db) == (1, 59, 59)
+
+
+def test_a_database_from_before_raw_file_is_not_reloaded(db, raw_dir, save, response, monkeypatch):
+    save(response)
+    load.main(raw_dir, db)
+    with psycopg.connect(db, autocommit=True) as conn:
+        conn.execute("DROP TABLE raw_file")  # as a database loaded before raw_file existed
+    reread = []
+    monkeypatch.setattr(load, "load_file", lambda *args: reread.append(args))
+    load.main(raw_dir, db)
+    assert reread == []
+
+
+def test_second_run_does_not_reread_loaded_files(db, raw_dir, save, response, maitland, monkeypatch):
+    """A speed-up, not a duplicate guard: after three weeks there are about 4,000 files."""
+    save(response)
+    save(maitland, hospital=120)
     load.main(raw_dir, db)
     reread = []
     monkeypatch.setattr(load, "load_file", lambda *args: reread.append(args))

@@ -1,0 +1,141 @@
+{
+  "hospitalDetails": [
+    {
+      "hospitalID": 120,
+      "hospitalName": "The New Maitland Hospital",
+      "address": "51 Metford Road",
+      "postCode": "NSW 2323",
+      "phone": "02 4087 1000",
+      "facilityIdentifier": "Q206",
+      "location": "Metford",
+      "latitude": -32.758456648857596,
+      "longitude": 151.60446341259765,
+      "districtName": "Hunter New England Local Health District",
+      "url": "",
+      "parkingUrl": "https://parking.health.nsw.gov.au/?language=en&name=New%20Maitland%20Hospital&hospid=2383"
+    }
+  ],
+  "bedDetails": [
+    {
+      "facilityIdentifier": "Q206",
+      "bedCapacity": 40
+    }
+  ],
+  "waitingDetails": [
+    {
+      "waitCount": 4,
+      "lastUpdatedDate": "2026-12-25T01:15:00",
+      "waitCountThreshold": 100,
+      "facilityIdentifier": "Q206",
+      "totalDurationSinceLastUpdate": 11
+    }
+  ],
+  "historicalDetails": [
+    {
+      "facilityIdentifier": "Q206",
+      "month": 12,
+      "dayOfWeek": 5,
+      "hourOfDay": 12,
+      "statisticIdentifier": "usual_patients",
+      "statisticValue": 15,
+      "createdDate": "2016-03-16T00:00:00"
+    }
+  ],
+  "reportingHospitalDetails": [
+    {
+      "hospitalID": 224,
+      "hospitalName": "Calvary Mater Newcastle",
+      "address": "20 Edith Street",
+      "postCode": "NSW 2298",
+      "phone": "02 4921 1211",
+      "distance": 19060,
+      "location": "Waratah",
+      "latitude": -32.899761,
+      "longitude": 151.721181,
+      "districtName": "Hunter New England Local Health District",
+      "waitCount": 4,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    },
+    {
+      "hospitalID": 100,
+      "hospitalName": "John Hunter Hospital (including Royal Newcastle Centre and John Hunter Children's Hospital)",
+      "address": "Lookout Road",
+      "postCode": "NSW 2305",
+      "phone": "02 4921 3000",
+      "distance": 20130,
+      "location": "New Lambton Heights",
+      "latitude": -32.92224,
+      "longitude": 151.69359,
+      "districtName": "Hunter New England Local Health District",
+      "waitCount": 3,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    },
+    {
+      "hospitalID": 44,
+      "hospitalName": "Cessnock District Hospital",
+      "address": "24 View Street",
+      "postCode": "NSW 2325",
+      "phone": "02 4991 0555",
+      "distance": 25120,
+      "location": "Cessnock",
+      "latitude": -32.827592,
+      "longitude": 151.348305,
+      "districtName": "Hunter New England Local Health District",
+      "waitCount": 2,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    },
+    {
+      "hospitalID": 16,
+      "hospitalName": "Belmont Hospital",
+      "address": "Croudace Bay Road",
+      "postCode": "NSW 2280",
+      "phone": "02 4923 2000",
+      "distance": 29890,
+      "location": "Belmont",
+      "latitude": -33.02478,
+      "longitude": 151.64903,
+      "districtName": "Hunter New England Local Health District",
+      "waitCount": 0,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    },
+    {
+      "hospitalID": 170,
+      "hospitalName": "Singleton District Hospital",
+      "address": "Dangar Road",
+      "postCode": "NSW 2330",
+      "phone": "02 6571 9222",
+      "distance": 44550,
+      "location": "Singleton",
+      "latitude": -32.56681,
+      "longitude": 151.185953,
+      "districtName": "Hunter New England Local Health District",
+      "waitCount": 0,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    },
+    {
+      "hospitalID": 216,
+      "hospitalName": "Wyong Public Hospital",
+      "address": "Pacific Highway",
+      "postCode": "NSW 2259",
+      "phone": "02 4394 8000",
+      "distance": 57060,
+      "location": "Kanwal",
+      "latitude": -33.261032,
+      "longitude": 151.479432,
+      "districtName": "Central Coast Local Health District",
+      "waitCount": 2,
+      "waitCountThreshold": 100,
+      "totalDurationSinceLastUpdate": 11
+    }
+  ],
+  "reportingHospitals": [
+    {
+      "totalHospitalsCount": 60
+    }
+  ]
+}

@@ -8,13 +8,23 @@ CREATE TABLE IF NOT EXISTS hospital (
     district    text                  -- Local Health District
 );
 
--- One row per raw file, i.e. per successful download.
+-- One row per download time. Its readings come from Westmead's report and,
+-- for New Maitland, a second file saved with the same time.
 CREATE TABLE IF NOT EXISTS snapshot (
     fetched_at         timestamptz PRIMARY KEY,  -- from the file name
-    file_name          text NOT NULL UNIQUE,     -- path under data/raw/
+    file_name          text NOT NULL UNIQUE,     -- the first file loaded for this time, under data/raw/
     hospitals_expected integer,                  -- how many hospitals the source says report
-    hospitals_found    integer NOT NULL          -- how many were in this file
+    hospitals_found    integer NOT NULL          -- how many hospitals have a reading at this time
 );
+
+-- One row per raw file loaded, so that no file is loaded twice.
+CREATE TABLE IF NOT EXISTS raw_file (
+    file_name  text PRIMARY KEY,                        -- path under data/raw/
+    fetched_at timestamptz NOT NULL REFERENCES snapshot
+);
+-- A database loaded before raw_file existed has its files only in snapshot.
+INSERT INTO raw_file (file_name, fetched_at)
+SELECT file_name, fetched_at FROM snapshot ON CONFLICT DO NOTHING;
 
 -- One row per hospital per snapshot. The primary key is what makes a second
 -- load of the same file add nothing.
